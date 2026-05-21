@@ -1,0 +1,15 @@
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\bin\Debug\net6.0-windows\DB_PROGECT.exe
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\bin\Debug\net6.0-windows\DB_PROGECT.deps.json
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\bin\Debug\net6.0-windows\DB_PROGECT.runtimeconfig.json
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\bin\Debug\net6.0-windows\DB_PROGECT.dll
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\bin\Debug\net6.0-windows\ref\DB_PROGECT.dll
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\bin\Debug\net6.0-windows\DB_PROGECT.pdb
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\obj\Debug\net6.0-windows\DB_PROGECT.csproj.AssemblyReference.cache
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\obj\Debug\net6.0-windows\DB_PROGECT.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\obj\Debug\net6.0-windows\DB_PROGECT.AssemblyInfoInputs.cache
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\obj\Debug\net6.0-windows\DB_PROGECT.AssemblyInfo.cs
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\obj\Debug\net6.0-windows\DB_PROGECT.csproj.CoreCompileInputs.cache
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\obj\Debug\net6.0-windows\DB_PROGECT.dll
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\obj\Debug\net6.0-windows\ref\DB_PROGECT.dll
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\obj\Debug\net6.0-windows\DB_PROGECT.pdb
+C:\Users\Elite\source\repos\DB_PROGECT\DB_PROGECT\obj\Debug\net6.0-windows\DB_PROGECT.genruntimeconfig.cache

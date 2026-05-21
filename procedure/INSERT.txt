@@ -1,0 +1,44 @@
+CREATE OR REPLACE PROCEDURE add_record_proc (
+    p_table IN VARCHAR2,
+    p_id    IN NUMBER,
+    p_p1    IN VARCHAR2,
+    p_p2    IN VARCHAR2,
+    p_p3    IN VARCHAR2,
+    p_p4    IN NUMBER,
+    p_msg   OUT VARCHAR2
+)
+IS
+BEGIN
+    IF p_table = 'members' THEN
+        INSERT INTO members (member_id, name, email)
+        VALUES (p_id, p_p1, p_p2);
+
+    ELSIF p_table = 'books' THEN
+        INSERT INTO books (book_id, title, author, description, suggested_by)
+        VALUES (p_id, p_p1, p_p2, p_p3, p_p4);
+
+    ELSIF p_table = 'votes' THEN
+        INSERT INTO votes (vote_id, member_id, book_id)
+        VALUES (p_id, TO_NUMBER(p_p1), TO_NUMBER(p_p2));
+  
+     ELSIF p_table = 'meetings' THEN
+    INSERT INTO meetings (meeting_id, book_id, meeting_date, location)
+    VALUES (p_id, TO_NUMBER(p_p1), TO_DATE(p_p2, 'YYYY-MM-DD'), p_p3);
+
+    ELSIF p_table = 'comments' THEN
+        INSERT INTO comments (comment_id, member_id, book_id, comment_text)
+        VALUES (p_id, TO_NUMBER(p_p1), TO_NUMBER(p_p2), p_p3);
+
+    ELSE
+        p_msg := 'Table not supported';
+        RETURN;
+    END IF;
+
+   
+    p_msg := 'Record added successfully to ' || p_table;
+
+EXCEPTION
+    WHEN OTHERS THEN
+        p_msg := 'Error: ' || SQLERRM;
+END;
+/

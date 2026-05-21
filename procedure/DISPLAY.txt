@@ -1,0 +1,31 @@
+CREATE OR REPLACE PROCEDURE display_table_proc (
+    p_table_name IN VARCHAR2,
+    p_result     OUT SYS_REFCURSOR
+)
+IS
+BEGIN
+    IF UPPER(p_table_name) = 'MEMBERS' THEN
+        OPEN p_result FOR
+            SELECT * FROM members;
+
+    ELSIF UPPER(p_table_name) = 'BOOKS' THEN
+        OPEN p_result FOR
+            SELECT * FROM books;
+
+    ELSIF UPPER(p_table_name) = 'VOTES' THEN
+        OPEN p_result FOR
+            SELECT * FROM votes;
+
+    ELSIF UPPER(p_table_name) = 'MEETINGS' THEN
+        OPEN p_result FOR
+            SELECT * FROM meetings;
+
+    ELSIF UPPER(p_table_name) = 'COMMENTS' THEN
+        OPEN p_result FOR
+            SELECT * FROM comments;
+
+    ELSE
+        RAISE_APPLICATION_ERROR(-20020, 'Table not supported');
+    END IF;
+END;
+/

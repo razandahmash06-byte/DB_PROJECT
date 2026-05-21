@@ -1,0 +1,30 @@
+CREATE OR REPLACE PROCEDURE search_by_name_proc (
+    p_table_name IN VARCHAR2,
+    p_name       IN VARCHAR2,
+    p_result     OUT SYS_REFCURSOR
+)
+IS
+BEGIN
+    IF UPPER(p_table_name) = 'MEMBERS' THEN
+        OPEN p_result FOR
+            SELECT *
+            FROM members
+            WHERE LOWER(name) LIKE '%' || LOWER(p_name) || '%';
+
+    ELSIF UPPER(p_table_name) = 'BOOKS' THEN
+        OPEN p_result FOR
+            SELECT *
+            FROM books
+            WHERE LOWER(title) LIKE '%' || LOWER(p_name) || '%';
+
+    ELSIF UPPER(p_table_name) = 'COMMENTS' THEN
+        OPEN p_result FOR
+            SELECT *
+            FROM comments
+            WHERE LOWER(comment_text) LIKE '%' || LOWER(p_name) || '%';
+
+    ELSE
+        RAISE_APPLICATION_ERROR(-20021, 'Table not supported for name search');
+    END IF;
+END;
+/

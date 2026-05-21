@@ -1,0 +1,1 @@
+expdp DB_PROJECT123@XE schemas=DB_PROJECT directory=my_backup_dir dumpfile=Backup_date.dmp logfile=log_date.txt

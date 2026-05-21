@@ -1,0 +1,35 @@
+CREATE OR REPLACE PROCEDURE delete_record_proc (
+    p_table_name IN VARCHAR2,
+    p_id         IN NUMBER,
+    p_msg        OUT VARCHAR2
+)
+IS
+BEGIN
+    IF p_table_name = 'members' THEN
+        DELETE FROM members WHERE member_id = p_id;
+
+    ELSIF p_table_name = 'books' THEN
+        DELETE FROM books WHERE book_id = p_id;
+
+    ELSIF p_table_name = 'votes' THEN
+        DELETE FROM votes WHERE vote_id = p_id;
+
+    ELSIF p_table_name = 'meetings' THEN
+        DELETE FROM meetings WHERE meeting_id = p_id;
+
+    ELSIF p_table_name = 'comments' THEN
+        DELETE FROM comments WHERE comment_id = p_id;
+
+    ELSE
+        p_msg := 'Table not supported';
+        RETURN;
+    END IF;
+
+    -- ❌ Removed COMMIT
+    p_msg := 'Record deleted successfully from ' || p_table_name;
+
+EXCEPTION
+    WHEN OTHERS THEN
+        p_msg := 'Error: ' || SQLERRM;
+END;
+/

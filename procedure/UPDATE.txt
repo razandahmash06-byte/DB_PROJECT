@@ -1,0 +1,29 @@
+CREATE OR REPLACE PROCEDURE update_record_proc (
+    p_table     IN VARCHAR2,
+    p_record_id IN NUMBER,
+    p_column    IN VARCHAR2,
+    p_value     IN VARCHAR2,
+    p_msg       OUT VARCHAR2
+)
+IS
+BEGIN
+    EXECUTE IMMEDIATE
+        'UPDATE ' || p_table ||
+        ' SET ' || p_column || ' = :1 WHERE ' ||
+        CASE p_table
+            WHEN 'members'  THEN 'member_id = :2'
+            WHEN 'books'    THEN 'book_id = :2'
+            WHEN 'votes'    THEN 'vote_id = :2'
+            WHEN 'meetings' THEN 'meeting_id = :2'
+            WHEN 'comments' THEN 'comment_id = :2'
+        END
+        USING p_value, p_record_id;
+
+    -- ❌ Removed COMMIT
+    p_msg := 'Record updated successfully in ' || p_table;
+
+EXCEPTION
+    WHEN OTHERS THEN
+        p_msg := 'Error: ' || SQLERRM;
+END;
+/

@@ -1,0 +1,666 @@
+=================================== أكواد الواجهة ==========================================================
+
+---------------------------------DB.cs-------------------------------
+using System;
+using System.Data;
+using Oracle.ManagedDataAccess.Client;
+
+namespace ProjectDB
+{
+    public class DB
+    {
+        
+        private static string connectionString = "User Id=Reading; Password=123; Data Source=localhost:1521/xe;";
+
+        public static OracleConnection GetConnection()
+        {
+            return new OracleConnection(connectionString);
+        }
+    }
+}
+
+----------------------------DatabaseManager.cs--------------------------
+using System;
+using System.Data;
+using Oracle.ManagedDataAccess.Client;
+
+namespace ProjectDB
+{
+    public static class DatabaseManager
+    {
+        private static string conStr = "User Id=Reading; Password=123; Data Source=localhost:1521/xe;";
+
+
+        private static OracleConnection sharedConn = new OracleConnection(conStr);
+
+        private static void EnsureOpen()
+        {
+            if (sharedConn.State != ConnectionState.Open) sharedConn.Open();
+        }
+
+        // --- دالة جلب رسائل التريجر ---
+        public static string GetDbmsOutput()
+        {
+            string output = "";
+            try
+            {
+                EnsureOpen();
+                using (OracleCommand cmd = new OracleCommand("BEGIN DBMS_OUTPUT.GET_LINE(:line, :status); END;", sharedConn))
+                {
+                    cmd.Parameters.Add("line", OracleDbType.Varchar2, 32767).Direction = ParameterDirection.Output;
+                    cmd.Parameters.Add("status", OracleDbType.Int32).Direction = ParameterDirection.Output;
+                    cmd.ExecuteNonQuery();
+                    if (cmd.Parameters["status"].Value.ToString() == "0")
+                        output = cmd.Parameters["line"].Value.ToString();
+                }
+            }
+            catch { }
+            return output;
+        }
+
+        // --- دالة الإضافة ---
+        public static string AddRecord(string tableName, int id, string p1, string p2, string p3, string p4)
+        {
+            EnsureOpen();
+            using (OracleCommand cmd = new OracleCommand("add_record_proc", sharedConn))
+            {
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.Add("p_table", OracleDbType.Varchar2).Value = tableName;
+                cmd.Parameters.Add("p_id", OracleDbType.Int32).Value = id;
+                cmd.Parameters.Add("p_p1", OracleDbType.Varchar2).Value = p1;
+                cmd.Parameters.Add("p_p2", OracleDbType.Varchar2).Value = p2;
+                cmd.Parameters.Add("p_p3", OracleDbType.Varchar2).Value = p3;
+                int p4_num = 0; int.TryParse(p4, out p4_num);
+                cmd.Parameters.Add("p_p4", OracleDbType.Int32).Value = p4_num;
+                cmd.Parameters.Add("p_msg", OracleDbType.Varchar2, 500).Direction = ParameterDirection.Output;
+                try { cmd.ExecuteNonQuery(); return cmd.Parameters["p_msg"].Value.ToString(); }
+                catch (Exception ex) { return "Error: " + ex.Message; }
+            }
+        }
+
+        // --- دالة الحذف ---
+        public static string DeleteRecord(string tableName, int id)
+        {
+            EnsureOpen();
+            using (OracleCommand cmd = new OracleCommand("delete_record_proc", sharedConn))
+            {
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.Add("p_table_name", OracleDbType.Varchar2).Value = tableName;
+                cmd.Parameters.Add("p_id", OracleDbType.Int32).Value = id;
+                cmd.Parameters.Add("p_msg", OracleDbType.Varchar2, 500).Direction = ParameterDirection.Output;
+                try { cmd.ExecuteNonQuery(); return cmd.Parameters["p_msg"].Value.ToString(); }
+                catch (Exception ex) { return "Error: " + ex.Message; }
+            }
+        }
+
+        // --- دالة التعديل ---
+        public static string UpdateRecord(string tableName, int id, string columnName, string newValue)
+        {
+            EnsureOpen();
+            using (OracleCommand cmd = new OracleCommand("update_record_proc", sharedConn))
+            {
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.Add("p_table", OracleDbType.Varchar2).Value = tableName;
+                cmd.Parameters.Add("p_record_id", OracleDbType.Int32).Value = id;
+                cmd.Parameters.Add("p_column", OracleDbType.Varchar2).Value = columnName;
+                cmd.Parameters.Add("p_value", OracleDbType.Varchar2).Value = newValue;
+                cmd.Parameters.Add("p_msg", OracleDbType.Varchar2, 500).Direction = ParameterDirection.Output;
+                try { cmd.ExecuteNonQuery(); return cmd.Parameters["p_msg"].Value.ToString(); }
+                catch (Exception ex) { return "Error: " + ex.Message; }
+            }
+        }
+
+        public static string GetFunctionValueWithoutParam(string functionName)
+        {
+            EnsureOpen();
+            // استدعاء الدالة باستخدام SELECT من Dual في أوراكل
+            using (OracleCommand cmd = new OracleCommand($"SELECT {functionName}() FROM DUAL", sharedConn))
+            {
+                try
+                {
+                    object res = cmd.ExecuteScalar();
+                    return res != null ? res.ToString() : "";
+                }
+                catch (Exception ex)
+                {
+                    return "خطأ في جلب البيانات: " + ex.Message;
+                }
+            }
+        }
+        // --- دالة العرض ---
+        public static DataTable GetData(string tableName)
+        {
+            EnsureOpen();
+            using (OracleCommand cmd = new OracleCommand("display_table_proc", sharedConn))
+            {
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.Add("p_table_name", OracleDbType.Varchar2).Value = tableName;
+                cmd.Parameters.Add("p_result", OracleDbType.RefCursor).Direction = ParameterDirection.Output;
+                DataTable dt = new DataTable();
+                using (OracleDataAdapter da = new OracleDataAdapter(cmd)) { da.Fill(dt); return dt; }
+            }
+        }
+
+        // --- دالة البحث ---
+        public static DataTable SearchData(string tableName, string searchText)
+        {
+            EnsureOpen();
+            using (OracleCommand cmd = new OracleCommand("search_by_name_proc", sharedConn))
+            {
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.Add("p_table_name", OracleDbType.Varchar2).Value = tableName;
+                cmd.Parameters.Add("p_name", OracleDbType.Varchar2).Value = searchText;
+                cmd.Parameters.Add("p_result", OracleDbType.RefCursor).Direction = ParameterDirection.Output;
+                DataTable dt = new DataTable();
+                using (OracleDataAdapter da = new OracleDataAdapter(cmd)) { da.Fill(dt); return dt; }
+            }
+        }
+
+        // --- دوال الإحصائيات والفانكشنز ---
+        public static int GetCounter(string functionName)
+        {
+            EnsureOpen();
+            string sql = $"SELECT counters_pkg.{functionName}() FROM DUAL";
+            using (OracleCommand cmd = new OracleCommand(sql, sharedConn)) return Convert.ToInt32(cmd.ExecuteScalar());
+        }
+
+        public static int GetCounterWithParam(string functionName, int paramId)
+        {
+            EnsureOpen();
+            string sql = $"SELECT {functionName}({paramId}) FROM DUAL";
+            using (OracleCommand cmd = new OracleCommand(sql, sharedConn)) return Convert.ToInt32(cmd.ExecuteScalar());
+        }
+
+        public static string GetFunctionValue(string funcName, int id)
+        {
+            EnsureOpen();
+            string sql = $"SELECT {funcName}({id}) FROM DUAL";
+            using (OracleCommand cmd = new OracleCommand(sql, sharedConn))
+            {
+                object val = cmd.ExecuteScalar();
+                return val != null ? val.ToString() : "N/A";
+            }
+        }
+
+        // استدعاء دالة has_member_voted (تأخذ بارامترين)
+        public static int CheckIfVoted(int memberId, int bookId)
+        {
+            EnsureOpen();
+            // تم تصحيح الاسم هنا ليتوافق مع أوراكل (has_member_voted)
+            string sql = $"SELECT has_member_voted({memberId}, {bookId}) FROM DUAL";
+            var res = new OracleCommand(sql, sharedConn).ExecuteScalar();
+            return Convert.ToInt32(res);
+        }
+
+        // استدعاء دالة is_member_exist (تحويل Boolean إلى رقم ليفهمه C#)
+        public static bool CheckExistence(int id)
+        {
+            try
+            {
+                EnsureOpen();
+                // أوراكل لا يرسل Boolean مباشرة، نستخدم PL/SQL Block للتحويل
+                string sql = "BEGIN :res := CASE WHEN is_member_exist(:id) THEN 1 ELSE 0 END; END;";
+                using (OracleCommand cmd = new OracleCommand(sql, sharedConn))
+                {
+                    cmd.Parameters.Add("res", OracleDbType.Int32).Direction = ParameterDirection.Output;
+                    cmd.Parameters.Add("id", OracleDbType.Int32).Value = id;
+                    cmd.ExecuteNonQuery();
+                    return cmd.Parameters["res"].Value.ToString() == "1";
+                }
+            }
+            catch { return false; }
+        }
+
+        public static string AddVoteWithSysdate(int voteId, int bookId, int memberId)
+        {
+            EnsureOpen();
+            string sql = "INSERT INTO votes (vote_id, book_id, member_id, vote_date) VALUES (:vid, :bid, :mid, SYSDATE)";
+            using (OracleCommand cmd = new OracleCommand(sql, sharedConn))
+            {
+                cmd.Parameters.Add("vid", OracleDbType.Int32).Value = voteId;
+                cmd.Parameters.Add("bid", OracleDbType.Int32).Value = bookId;
+                cmd.Parameters.Add("mid", OracleDbType.Int32).Value = memberId;
+                try
+                {
+                    cmd.ExecuteNonQuery();
+                    return "تم تسجيل التصويت بنجاح مع تاريخ اليوم الحالي";
+                }
+                catch (Exception ex) { return "خطأ في الإضافة: " + ex.Message; }
+            }
+        }
+    }
+}
+-----------------------------form.cs------------------------------------
+using System;
+using System.Drawing;
+using System.Data;
+using System.Windows.Forms;
+
+namespace ProjectDB
+{
+    public partial class Form1 : Form
+    {
+        // أضيفي lblProjectAbout في هذا السطر
+        TextBox txtId, txtP1, txtP2, txtP3, txtP4, txtSearch;
+        Label lblId, lblP1, lblP2, lblP3, lblP4, lblProjectAbout; // التعديل هنا
+        Label lblTotalBooks, lblTotalMembers, lblTotalVotes, lblMemberVotes, lblBookComments, lblExtraInfo;
+        ComboBox comboTables;
+        Button btnAdd, btnUpdate, btnDelete, btnSearch;
+        DataGridView dgv;
+       Label lblAboutButton; // هذا الذي ستضغطين عليه
+Label lblProjectDisplay; // هذا الذي سيظهر فيه النص
+
+        public Form1()
+        {
+            InitializeComponent();
+            CreateUI();
+            UpdateLabels();
+            RefreshGrid();
+        }
+
+        private void CreateUI()
+        {
+            this.Text = "نظام إدارة المكتبة الذكي";
+            this.Size = new Size(1000, 750);
+            this.StartPosition = FormStartPosition.CenterScreen;
+
+            // --- اختيار الجداول والبحث ---
+            comboTables = new ComboBox { Location = new Point(130, 20), Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
+            comboTables.Items.AddRange(new string[] { "members", "books", "meetings", "votes", "comments" });
+            comboTables.SelectedIndex = 0;
+            comboTables.SelectedIndexChanged += (s, e) => { UpdateLabels(); RefreshGrid(); };
+            this.Controls.Add(new Label { Text = "الجدول الحالي:", Location = new Point(20, 22), AutoSize = true });
+            this.Controls.Add(comboTables);
+
+            txtSearch = new TextBox { Location = new Point(350, 20), Width = 150 };
+            btnSearch = new Button { Text = "بحث بالاسم", Location = new Point(510, 18), Width = 100, BackColor = Color.LightSkyBlue };
+            btnSearch.Click += (s, e) => {
+                string table = comboTables.SelectedItem.ToString();
+                if (table == "members" || table == "books" || table == "comments")
+                {
+                    DataTable results = DatabaseManager.SearchData(table, txtSearch.Text);
+                    if (results != null) dgv.DataSource = results;
+                }
+                else MessageBox.Show("البحث متاح للأعضاء والكتب والتعليقات فقط.");
+            };
+            this.Controls.AddRange(new Control[] { txtSearch, btnSearch });
+
+            // --- حقول الإدخال ---
+            lblId = new Label { Location = new Point(20, 70), AutoSize = true };
+            txtId = new TextBox { Location = new Point(180, 67), Width = 150 };
+            lblP1 = new Label { Location = new Point(20, 105), AutoSize = true };
+            txtP1 = new TextBox { Location = new Point(180, 102), Width = 300 };
+            lblP2 = new Label { Location = new Point(20, 140), AutoSize = true };
+            txtP2 = new TextBox { Location = new Point(180, 137), Width = 300 };
+            lblP3 = new Label { Location = new Point(20, 175), AutoSize = true };
+            txtP3 = new TextBox { Location = new Point(180, 172), Width = 300 };
+            lblP4 = new Label { Location = new Point(20, 210), AutoSize = true };
+            txtP4 = new TextBox { Location = new Point(180, 207), Width = 300 };
+            this.Controls.AddRange(new Control[] { lblId, txtId, lblP1, txtP1, lblP2, txtP2, lblP3, txtP3, lblP4, txtP4 });
+
+            // --- أزرار التحكم ---
+            btnAdd = new Button { Text = "إضافة", Location = new Point(550, 65), Width = 140, Height = 40, BackColor = Color.LightGreen };
+            btnAdd.Click += (s, e) => ExecuteAction("add");
+            btnUpdate = new Button { Text = "تعديل", Location = new Point(550, 115), Width = 140, Height = 40, BackColor = Color.Khaki };
+            btnUpdate.Click += (s, e) => ExecuteAction("update");
+            btnDelete = new Button { Text = "حذف", Location = new Point(550, 165), Width = 140, Height = 40, BackColor = Color.LightPink };
+            btnDelete.Click += (s, e) => ExecuteAction("delete");
+            this.Controls.AddRange(new Control[] { btnAdd, btnUpdate, btnDelete });
+
+            // --- قسم "حول المشروع" (استدعاء الدالة عند الضغط) ---
+
+            // 1. تعريف الزر (Label)
+            lblAboutButton = new Label
+            {
+                Text = "حول المشروع ",
+                Location = new Point(710, 220),
+                Size = new Size(250, 35),
+                BackColor = Color.LightSteelBlue,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Cursor = Cursors.Hand,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Arial", 10, FontStyle.Bold)
+            };
+
+            // 2. تعريف لوحة العرض (Label)
+            lblProjectDisplay = new Label
+            {
+                Location = new Point(710, 45),
+                Width = 250,
+                Height = 170,
+                BackColor = Color.WhiteSmoke,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Arial", 9, FontStyle.Regular),
+                TextAlign = ContentAlignment.TopRight,
+                RightToLeft = RightToLeft.Yes,
+                Visible = false // تكون مخفية في البداية
+            };
+
+            // 3. حدث الضغط لجلب البيانات من الدالة
+            lblAboutButton.Click += (s, e) => {
+                if (lblProjectDisplay.Visible)
+                {
+                    lblProjectDisplay.Visible = false;
+                }
+                else
+                {
+                    try
+                    {
+                        // استدعاء الدالة من أوراكل
+                        string info = DatabaseManager.GetFunctionValueWithoutParam("get_project_info");
+                        lblProjectDisplay.Text = info;
+                        lblProjectDisplay.Visible = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("خطأ: " + ex.Message);
+                    }
+                }
+            };
+
+            this.Controls.Add(lblAboutButton);
+            this.Controls.Add(lblProjectDisplay);
+
+            // --- الجدول (DataGridView) ---
+            dgv = new DataGridView { Location = new Point(20, 270), Width = 940, Height = 350, ReadOnly = true, SelectionMode = DataGridViewSelectionMode.FullRowSelect, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill };
+            dgv.CellClick += Dgv_CellClick;
+            this.Controls.Add(dgv);
+
+            // --- الإحصائيات والمعلومات الإضافية ---
+            lblTotalBooks = new Label { Location = new Point(650, 22), AutoSize = true, Font = new Font("Arial", 10, FontStyle.Bold) };
+            lblTotalMembers = new Label { Location = new Point(760, 22), AutoSize = true, Font = new Font("Arial", 10, FontStyle.Bold) };
+            lblTotalVotes = new Label { Location = new Point(870, 22), AutoSize = true, Font = new Font("Arial", 10, FontStyle.Bold) };
+            lblMemberVotes = new Label { Location = new Point(550, 220), AutoSize = true, Font = new Font("Arial", 10, FontStyle.Bold), ForeColor = Color.Blue, Visible = false };
+            lblBookComments = new Label { Location = new Point(550, 220), AutoSize = true, Font = new Font("Arial", 10, FontStyle.Bold), ForeColor = Color.DarkGreen, Visible = false };
+            lblExtraInfo = new Label { Location = new Point(20, 630), AutoSize = true, Font = new Font("Arial", 10, FontStyle.Italic), ForeColor = Color.Purple };
+
+            this.Controls.AddRange(new Control[] { lblTotalBooks, lblTotalMembers, lblTotalVotes, lblMemberVotes, lblBookComments, lblExtraInfo });
+        }
+
+        private void UpdateLabels()
+        {
+            string table = comboTables.SelectedItem.ToString().ToLower();
+
+            // إعدادات عامة لكل الجداول
+            btnUpdate.Enabled = true;
+            lblMemberVotes.Visible = lblBookComments.Visible = false;
+            lblExtraInfo.Text = "";
+
+            // تفريغ كافة التكست بوكس
+            txtId.Clear(); txtP1.Clear(); txtP2.Clear(); txtP3.Clear(); txtP4.Clear();
+
+            // إخفاء الحقول الإضافية افتراضياً (سيتم تفعيل ما نحتاجه فقط في الشروط)
+            lblP1.Visible = txtP1.Visible = false;
+            lblP2.Visible = txtP2.Visible = false;
+            lblP3.Visible = txtP3.Visible = false;
+            lblP4.Visible = txtP4.Visible = false;
+
+            txtP1.ReadOnly = txtP2.ReadOnly = txtP3.ReadOnly = false;
+
+            if (table == "members")
+            {
+                lblId.Text = "Member ID:";
+
+                lblP1.Text = "Name:";
+                lblP1.Visible = txtP1.Visible = true;
+
+                lblP2.Text = "Email:";
+                lblP2.Visible = txtP2.Visible = true;
+
+                // هنا تم إلغاء السعر وأي ليبل ثالث (المجموع 3 حقول مع الـ ID)
+            }
+            else if (table == "books")
+            {
+                // الحقل الأساسي: رقم الكتاب
+                lblId.Text = "Book ID (Number):";
+                lblId.Visible = txtId.Visible = true;
+
+                // الحقل الأول: عنوان الكتاب
+                lblP1.Text = "Title:";
+                lblP1.Visible = txtP1.Visible = true;
+
+                // الحقل الثاني: المؤلف
+                lblP2.Text = "Author:";
+                lblP2.Visible = txtP2.Visible = true;
+
+                // الحقل الثالث: رقم العضو الذي اقترح الكتاب (الربط مع جدول Members)
+                lblP3.Text = "Suggested By (Member ID):";
+                lblP3.Visible = txtP3.Visible = true;
+
+                // الحقل الرابع: عادة لا نحتاجه في جدول الكتب، لذا نخفيه
+                lblP4.Visible = txtP4.Visible = false;
+
+                // ملاحظة تقنية: تأكد أنك تدخل رقم عضو موجود في جدول Members في خانة الـ Suggested By
+                // لتجنب خطأ ORA-02291 الذي ظهر لك سابقاً.
+            }
+            else if (table == "votes")
+            {
+                btnUpdate.Enabled = false;
+                lblId.Text = "Vote ID:";
+
+                lblP1.Text = "Book ID:";
+                lblP1.Visible = txtP1.Visible = true;
+
+                lblP2.Text = "Member ID:";
+                lblP2.Visible = txtP2.Visible = true;
+
+                lblP3.Text = "Date:";
+                lblP3.Visible = txtP3.Visible = true;
+                txtP3.Text = "SYSDATE (آلي)";
+                txtP3.ReadOnly = true;
+            }
+            else if (table == "meetings")
+            {
+                lblId.Text = "Meeting ID:";
+
+                lblP1.Text = "Book_ID:";
+                lblP1.Visible = txtP1.Visible = true;
+
+                lblP2.Text = "Date:";
+                lblP2.Visible = txtP2.Visible = true;
+
+                lblP3.Text = "Place:";
+                lblP3.Visible = txtP3.Visible = true;
+            }
+            else if (table == "comments")
+            {
+                // --- السطر المطلوب إضافته هنا ---
+                btnUpdate.Enabled = false;
+
+                // الترتيب الصحيح: p1=رقم العضو، p2=رقم الكتاب، p3=نص التعليق
+                lblId.Text = "Comment ID:";
+
+                lblP1.Text = "Member ID:";
+                lblP1.Visible = txtP1.Visible = true;
+
+                lblP2.Text = "Book ID:";
+                lblP2.Visible = txtP2.Visible = true;
+
+                lblP3.Text = "Content:";
+                lblP3.Visible = txtP3.Visible = true;
+
+                // إخفاء الحقل الرابع تماماً لضمان عدم وجود زوائد
+                lblP4.Visible = txtP4.Visible = false;
+            }
+            // إظهار أو إخفاء أزرار البحث بناءً على الجدول
+            bool canSearch = (table == "members" || table == "books" || table == "comments");
+            txtSearch.Visible = btnSearch.Visible = canSearch;
+        }
+
+        private void ExecuteAction(string action)
+        {
+            try
+            {
+                string table = comboTables.SelectedItem.ToString().ToLower();
+                if (action == "update" && table == "votes")
+                {
+                    MessageBox.Show("لا يسمح بتعديل سجلات التصويت بعد إدخالها.");
+                    return;
+                }
+
+                if (string.IsNullOrEmpty(txtId.Text)) return;
+                int id = int.Parse(txtId.Text);
+                string res = "";
+
+                if (action == "add")
+                {
+                    if (table == "votes")
+                    {
+                        int bookId = int.Parse(txtP1.Text);
+                        int memberId = int.Parse(txtP2.Text);
+
+                        // استدعاء دالة فحص التصويت السابقة
+                        int alreadyVoted = DatabaseManager.CheckIfVoted(memberId, bookId);
+                        if (alreadyVoted > 0)
+                        {
+                            MessageBox.Show("هذا العضو قام بالتصويت لهذا الكتاب مسبقاً!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            return;
+                        }
+                        res = DatabaseManager.AddVoteWithSysdate(id, bookId, memberId);
+                    }
+                    else
+                    {
+                        if (table == "books")
+                        {
+                            // هنا نقوم بتبديل الأماكن: 
+                            // نرسل فراغ للوصف (P3) 
+                            // ونرسل القيمة التي كتبتها في خانة Suggested By (txtP3) لتكون هي البارامتر الرابع (P4)
+                            res = DatabaseManager.AddRecord(table, id, txtP1.Text, txtP2.Text, "", txtP3.Text);
+                        }
+                        else
+                        {
+                            res = DatabaseManager.AddRecord(table, id, txtP1.Text, txtP2.Text, txtP3.Text, txtP4.Text);
+                        }
+                    }
+                }
+                else if (action == "update")
+                {
+                    if (dgv.CurrentCell == null) return;
+                    string col = dgv.Columns[dgv.CurrentCell.ColumnIndex].Name.ToUpper();
+                    res = DatabaseManager.UpdateRecord(table, id, col, "'" + txtP1.Text + "'");
+                }
+                else if (action == "delete")
+                {
+                    res = DatabaseManager.DeleteRecord(table, id);
+                }
+
+                string triggerMsg = DatabaseManager.GetDbmsOutput();
+                MessageBox.Show(!string.IsNullOrEmpty(triggerMsg) ? triggerMsg : res, "نظام المكتبة");
+                RefreshGrid();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("تأكد من صحة البيانات المدخلة: " + ex.Message);
+            }
+        }
+
+        private void RefreshGrid()
+        {
+            dgv.DataSource = DatabaseManager.GetData(comboTables.SelectedItem.ToString());
+            lblTotalBooks.Text = "الكتب: " + DatabaseManager.GetCounter("total_books");
+            lblTotalMembers.Text = "الأعضاء: " + DatabaseManager.GetCounter("total_members");
+            lblTotalVotes.Text = "الأصوات: " + DatabaseManager.GetCounter("total_votes");
+        }
+
+        private void Dgv_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (dgv.CurrentRow != null)
+            {
+                string sid = dgv.CurrentRow.Cells[0].Value?.ToString();
+                txtId.Text = sid;
+                if (int.TryParse(sid, out int id))
+                {
+                    string table = comboTables.SelectedItem.ToString().ToLower();
+                    lblExtraInfo.Text = "";
+
+                    if (table == "members")
+                    {
+                        string joinDate = DatabaseManager.GetFunctionValue("get_member_join_date", id);
+                        bool exists = DatabaseManager.CheckExistence(id);
+                        lblExtraInfo.Text = $"تاريخ الانضمام: {joinDate} | حالة الحساب: {(exists ? "نشط" : "غير موجود")}";
+                        lblMemberVotes.Text = $"إجمالي تصويتات العضو: {DatabaseManager.GetCounterWithParam("counters_pkg.votes_by_member", id)}";
+                        lblMemberVotes.Visible = true;
+                    }
+                    else if (table == "books")
+                    {
+                        string author = DatabaseManager.GetFunctionValue("get_book_author", id);
+                        string desc = DatabaseManager.GetFunctionValue("get_book_description", id);
+                        lblExtraInfo.Text = $"المؤلف: {author} \nالوصف: {desc}";
+                        lblBookComments.Text = $"تعليقات الكتاب: {DatabaseManager.GetCounterWithParam("counters_pkg.comments_by_book", id)}";
+                        lblBookComments.Visible = true;
+                    }
+                }
+            }
+        }
+    }
+}
+
+============================================== أكواد قاعدة البيانات ==========================================
+
+
+CREATE TABLE Members (
+    member_id INTEGER PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    join_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE Books (
+    book_id INTEGER PRIMARY KEY,
+    title VARCHAR(200) NOT NULL,
+    author VARCHAR(100),
+    description VARCHAR(500),
+    suggested_by INTEGER,
+    suggested_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (suggested_by) REFERENCES Members(member_id)
+        ON DELETE SET NULL
+);
+
+
+
+CREATE TABLE Votes (
+    vote_id INTEGER PRIMARY KEY,
+    member_id INTEGER NOT NULL,
+    book_id INTEGER NOT NULL,
+    vote_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (member_id) REFERENCES Members(member_id)
+        ON DELETE CASCADE,
+    FOREIGN KEY (book_id) REFERENCES Books(book_id)
+        ON DELETE CASCADE
+);
+
+
+
+CREATE TABLE Meetings (
+    meeting_id INTEGER PRIMARY KEY,
+    book_id INTEGER,
+    meeting_date TIMESTAMP NOT NULL,
+    location VARCHAR(200),
+    FOREIGN KEY (book_id) REFERENCES Books(book_id)
+        ON DELETE CASCADE
+);
+
+
+CREATE TABLE Comments (
+    comment_id INTEGER PRIMARY KEY,
+    member_id INTEGER,
+    book_id INTEGER,
+    comment_text VARCHAR(500) NOT NULL,
+    comment_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (member_id) REFERENCES Members(member_id)
+        ON DELETE CASCADE,
+    FOREIGN KEY (book_id) REFERENCES Books(book_id)
+        ON DELETE CASCADE
+);
+
+
+
+
+
+ALTER TABLE Members
+ADD updated_at TIMESTAMP;
+
+
+ALTER TABLE Meetings MODIFY (meeting_date DATE)
+;
+----------------------------------------------------------------------------------------------تم بحمدالله------------------------------------------------------------------------------------
